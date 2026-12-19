@@ -1,0 +1,2 @@
+# Zero mandatory external dependencies.
+# Agent Memory OS uses pure Python 3 standard library (Python 3.9+ recommended).

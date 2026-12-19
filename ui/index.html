@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>agent-memory-os — Starlake</title>
+  <style>
+    :root { --bg:#09090b; --panel:#111318; --panel2:#171a22; --border:#252a36; --teal:#14b8a6; --text:#f3f4f6; --muted:#9ca3af; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--border); background:#0d0f14; flex-wrap:wrap; }
+    main { display:grid; grid-template-columns:280px 1fr 300px; gap:14px; padding:14px; flex:1; }
+    @media(max-width:980px){ main{ grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:15px; display:flex; flex-direction:column; gap:10px; }
+    input, textarea, select, button { border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); padding:9px 11px; font-size:0.86rem; width:100%; }
+    button { background:var(--teal); border:none; color:#042f2e; font-weight:800; cursor:pointer; }
+    button.sec { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+    .mem { background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:6px; }
+    .tag { font-size:0.7rem; padding:2px 8px; border-radius:999px; background:rgba(20,184,166,.15); color:var(--teal); font-weight:700; }
+    pre { background:#06080b; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:0.74rem; direction:ltr; text-align:left; white-space:pre-wrap; max-height:280px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>◈ agent-memory-os · ذاكرة مشتركة لكل الوكلاء (Starlake)</strong>
+    <input id="searchBox" placeholder="ابحث في الذاكرة..." oninput="load()" style="max-width:280px;" />
+  </header>
+  <main>
+    <section class="card">
+      <h3>إضافة ذاكرة جديدة</h3>
+      <form id="addForm" style="display:flex;flex-direction:column;gap:8px;">
+        <input id="mTitle" placeholder="العنوان (مثال: أسلوب الكود)" required />
+        <textarea id="mContent" rows="3" placeholder="اكتب التفضيل أو القرار أو المعلومة..." required></textarea>
+        <select id="mCat">
+          <option value="profile">Profile</option>
+          <option value="projects">Projects</option>
+          <option value="rules">Rules</option>
+          <option value="workflows">Workflows</option>
+          <option value="notes">Notes</option>
+        </select>
+        <input id="mTags" placeholder="وسوم مفصولة بفاصلة (python, termux)" />
+        <button type="submit">حفظ في الذاكرة</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>الذكريات المحفوظة</h3>
+        <span id="totalBadge" class="tag">0</span>
+      </div>
+      <div id="grid" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </section>
+
+    <aside class="card">
+      <h3>تصدير لكل الوكلاء</h3>
+      <button class="sec" onclick="doExport()">تصدير AGENT_MEMORY.md</button>
+      <pre id="expOut" style="display:none;"></pre>
+      <small style="color:var(--muted);">ضع الملف الناتج داخل أي مشروع ليفهمك Claude Code و Gemini و Cursor و Codex و Ollama فوراً.</small>
+    </aside>
+  </main>
+  <script>
+    async function api(u, o){ const r = await fetch(u, o); return r.json(); }
+    async function load(){
+      const q = document.getElementById('searchBox').value.trim();
+      const d = await api('/api/memories' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+      document.getElementById('totalBadge').textContent = `${d.stats.total} records`;
+      document.getElementById('grid').innerHTML = (d.items || []).map(m =>
+        `<div class="mem">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${m.title}</strong>
+            <span class="tag">${m.category}</span>
+          </div>
+          <p style="font-size:0.86rem;color:#d1d5db;">${m.content}</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <small style="color:#9ca3af;">${(m.tags||[]).join(', ')}</small>
+            <button class="sec" style="width:auto;padding:4px 10px;font-size:0.75rem;" onclick="del('${m.id}')">حذف</button>
+          </div>
+        </div>`
+      ).join('') || '<small style="color:#9ca3af;">لا توجد ذكريات بعد — أضف أول ذاكرة!</small>';
+    }
+    async function del(id){
+      await api('/api/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id})});
+      load();
+    }
+    async function doExport(){
+      const e = await api('/api/export');
+      const pre = document.getElementById('expOut');
+      pre.style.display = 'block';
+      pre.textContent = e.markdown + `\n--- Saved to: ${e.path} (~${e.est_tokens} tokens) ---`;
+    }
+    document.getElementById('addForm').onsubmit = async (e) => {
+      e.preventDefault();
+      await api('/api/add', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        title: document.getElementById('mTitle').value.trim(),
+        content: document.getElementById('mContent').value.trim(),
+        category: document.getElementById('mCat').value,
+        tags: document.getElementById('mTags').value.trim()
+      })});
+      e.target.reset();
+      load();
+    };
+    load();
+  </script>
+</body>
+</html>

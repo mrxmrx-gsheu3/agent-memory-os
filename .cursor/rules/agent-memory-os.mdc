@@ -1,0 +1,12 @@
+---
+description: Shared persistent local memory OS (agent-memory-os) instructions for Cursor.
+globs:
+alwaysApply: true
+---
+
+# Agent Memory OS Rules
+
+- Check shared local memory (`python3 scripts/memory_os.py list` or `search "<topic>"`) before asking the user to repeat stack preferences, ports, or standing rules.
+- Store durable preferences, project specs, and workflows with `python3 scripts/memory_os.py add "<title>" "<content>" --category <profile|projects|rules|workflows|notes> --tags "<csv>"`.
+- Export a fresh Markdown snapshot with `python3 scripts/memory_os.py export` after meaningful updates.
+- Never write secrets, tokens, or credentials into `~/.agent-memory-os/memories.json`.
